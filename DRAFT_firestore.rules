@@ -1,0 +1,484 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sanjuladubey05@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isActiveParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == userId &&
+        get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+    }
+
+    // Validation Blueprints
+    function isValidGame(data) {
+      return data.keys().hasAll([
+        'id', 'slug', 'name', 'publisher', 'currencyName',
+        'category', 'moogoldProductId', 'enabled', 'featured', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'slug', 'name', 'publisher', 'currencyName',
+        'category', 'moogoldProductId', 'enabled', 'featured', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9\\-]+$') &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+      data.publisher is string && data.publisher.size() >= 1 && data.publisher.size() <= 100 &&
+      data.currencyName is string && data.currencyName.size() >= 1 && data.currencyName.size() <= 64 &&
+      data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+      data.moogoldProductId is string && data.moogoldProductId.size() >= 1 && data.moogoldProductId.size() <= 64 &&
+      data.enabled is bool &&
+      data.featured is bool &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidGamePackage(data) {
+      return data.keys().hasAll([
+        'id', 'gameId', 'name', 'amount', 'bonusText', 'moogoldVariationId',
+        'supplierPriceInr', 'sellingPriceInr', 'originalPriceInr',
+        'inStock', 'enabled', 'popular', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'gameId', 'name', 'amount', 'bonusText', 'moogoldVariationId',
+        'supplierPriceInr', 'sellingPriceInr', 'originalPriceInr',
+        'inStock', 'enabled', 'popular', 'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.gameId) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      data.amount is number && data.amount > 0 &&
+      data.bonusText is string && data.bonusText.size() <= 80 &&
+      data.moogoldVariationId is string && data.moogoldVariationId.size() >= 1 && data.moogoldVariationId.size() <= 64 &&
+      data.supplierPriceInr is number && data.supplierPriceInr >= 0 &&
+      data.sellingPriceInr is number && data.sellingPriceInr > 0 &&
+      data.originalPriceInr is number && data.originalPriceInr >= data.sellingPriceInr &&
+      data.inStock is bool &&
+      data.enabled is bool &&
+      data.popular is bool &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (data.role == 'customer' || data.role == 'admin') &&
+        (data.status == 'active' || data.status == 'suspended') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.phone is string && data.phone.size() <= 32 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedGameAccount(data) {
+      return data.keys().hasAll([
+        'id', 'uid', 'gameId', 'gameName', 'label',
+        'playerId', 'zoneOrTag', 'region', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'uid', 'gameId', 'gameName', 'label',
+        'playerId', 'zoneOrTag', 'region', 'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.uid) &&
+      isValidId(data.gameId) &&
+      data.gameName is string && data.gameName.size() >= 1 && data.gameName.size() <= 100 &&
+      data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+      data.playerId is string && data.playerId.size() >= 1 && data.playerId.size() <= 80 &&
+      data.zoneOrTag is string && data.zoneOrTag.size() <= 64 &&
+      data.region is string && data.region.size() <= 64 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'orderId', 'userId', 'gameId', 'gameName', 'packageId', 'packageName',
+        'playerId', 'zoneOrTag', 'region', 'amountInr', 'discountInr', 'finalAmountInr',
+        'couponCode', 'paymentMethod', 'paymentStatus', 'orderStatus',
+        'razorpayOrderId', 'razorpayPaymentId', 'moogoldOrderId', 'deliveryNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'orderId', 'userId', 'gameId', 'gameName', 'packageId', 'packageName',
+        'playerId', 'zoneOrTag', 'region', 'amountInr', 'discountInr', 'finalAmountInr',
+        'couponCode', 'paymentMethod', 'paymentStatus', 'orderStatus',
+        'razorpayOrderId', 'razorpayPaymentId', 'moogoldOrderId', 'deliveryNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.orderId) &&
+      isValidId(data.userId) &&
+      isValidId(data.gameId) &&
+      data.gameName is string && data.gameName.size() >= 1 && data.gameName.size() <= 100 &&
+      isValidId(data.packageId) &&
+      data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 120 &&
+      data.playerId is string && data.playerId.size() >= 1 && data.playerId.size() <= 80 &&
+      data.zoneOrTag is string && data.zoneOrTag.size() <= 64 &&
+      data.region is string && data.region.size() <= 64 &&
+      data.amountInr is number && data.amountInr > 0 &&
+      data.discountInr is number && data.discountInr >= 0 &&
+      data.finalAmountInr is number && data.finalAmountInr > 0 &&
+      data.couponCode is string && data.couponCode.size() <= 32 &&
+      data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40 &&
+      (data.paymentStatus == 'PENDING' || data.paymentStatus == 'VERIFIED' || data.paymentStatus == 'FAILED' || data.paymentStatus == 'REFUNDED') &&
+      (
+        data.orderStatus == 'PENDING_PAYMENT' ||
+        data.orderStatus == 'PAYMENT_VERIFIED' ||
+        data.orderStatus == 'PROCESSING' ||
+        data.orderStatus == 'SUPPLIER_SUBMITTED' ||
+        data.orderStatus == 'COMPLETED' ||
+        data.orderStatus == 'PAYMENT_FAILED' ||
+        data.orderStatus == 'SUPPLIER_FAILED' ||
+        data.orderStatus == 'ON_HOLD' ||
+        data.orderStatus == 'CANCELLED' ||
+        data.orderStatus == 'REFUND_PENDING' ||
+        data.orderStatus == 'REFUNDED' ||
+        data.orderStatus == 'MANUAL_REVIEW'
+      ) &&
+      data.razorpayOrderId is string && data.razorpayOrderId.size() <= 80 &&
+      data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 80 &&
+      data.moogoldOrderId is string && data.moogoldOrderId.size() <= 80 &&
+      data.deliveryNote is string && data.deliveryNote.size() <= 300 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll([
+        'ticketId', 'userId', 'orderId', 'subject', 'category',
+        'status', 'message', 'adminReply', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ticketId', 'userId', 'orderId', 'subject', 'category',
+        'status', 'message', 'adminReply', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ticketId) &&
+      isValidId(data.userId) &&
+      data.orderId is string && data.orderId.size() <= 64 &&
+      data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 140 &&
+      (
+        data.category == 'ORDER_DELIVERY' ||
+        data.category == 'PAYMENT_ISSUE' ||
+        data.category == 'REFUND_REQUEST' ||
+        data.category == 'ACCOUNT_ID_HELP' ||
+        data.category == 'OTHER'
+      ) &&
+      (
+        data.status == 'OPEN' ||
+        data.status == 'IN_PROGRESS' ||
+        data.status == 'RESOLVED' ||
+        data.status == 'CLOSED'
+      ) &&
+      data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+      data.adminReply is string && data.adminReply.size() <= 1000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCoupon(data) {
+      return data.keys().hasAll([
+        'code', 'description', 'discountType', 'discountValue',
+        'minOrderInr', 'maxDiscountInr', 'active', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'code', 'description', 'discountType', 'discountValue',
+        'minOrderInr', 'maxDiscountInr', 'active', 'updatedAt'
+      ]) &&
+      data.code is string && data.code.size() >= 2 && data.code.size() <= 32 && data.code.matches('^[A-Z0-9_\\-]+$') &&
+      data.description is string && data.description.size() >= 1 && data.description.size() <= 140 &&
+      (data.discountType == 'PERCENTAGE' || data.discountType == 'FIXED_INR') &&
+      data.discountValue is number && data.discountValue > 0 &&
+      data.minOrderInr is number && data.minOrderInr >= 0 &&
+      data.maxDiscountInr is number && data.maxDiscountInr > 0 &&
+      data.active is bool &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['logId', 'actorUid', 'action', 'targetId', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['logId', 'actorUid', 'action', 'targetId', 'details', 'createdAt']) &&
+        isValidId(data.logId) &&
+        isValidId(data.actorUid) &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 80 &&
+        data.details is string && data.details.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        (data.role == 'super_admin' || data.role == 'support_admin') &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. Games Collection (/games/{gameId})
+    match /games/{gameId} {
+      allow get: if isValidId(gameId) && existing().enabled == true || isAdmin();
+      allow list: if resource.data.enabled == true || isAdmin();
+      allow create: if isValidId(gameId) && isValidGame(incoming()) &&
+        incoming().id == gameId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(gameId) && isValidGame(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(gameId) && isAdmin();
+    }
+
+    // 2. Packages Collection (/packages/{packageId})
+    match /packages/{packageId} {
+      allow get: if isValidId(packageId) && (existing().enabled == true || isAdmin());
+      allow list: if resource.data.enabled == true || isAdmin();
+      allow create: if isValidId(packageId) && isValidGamePackage(incoming()) &&
+        incoming().id == packageId &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/games/$(incoming().gameId)) &&
+        isAdmin();
+      allow update: if isValidId(packageId) && isValidGamePackage(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().gameId == existing().gameId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(packageId) && isAdmin();
+    }
+
+    // 3. Users Public Profile (/users/{userId})
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if resource.data.uid == request.auth.uid || isAdmin();
+      allow create: if isValidId(userId) && isValidUserPublic(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isOwner(userId) && incoming().role == 'customer' && incoming().status == 'active') ||
+          isAdmin()
+        );
+      allow update: if isValidId(userId) && isValidUserPublic(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(userId) &&
+            existing().status == 'active' &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          ) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // 3a. Isolated User PII Subcollection (/users/{userId}/private/{docId})
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (
+          (isOwner(userId) && isActiveParentUser(userId)) || isAdmin()
+        );
+        allow list: if isValidId(userId) && (
+          (isOwner(userId) && resource.data.uid == request.auth.uid && isActiveParentUser(userId)) || isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(docId) && isValidUserPrivate(incoming()) &&
+          incoming().uid == userId &&
+          incoming().updatedAt == request.time &&
+          (
+            (isOwner(userId) && isActiveParentUser(userId)) || isAdmin()
+          );
+        allow update: if isValidId(userId) && isValidId(docId) && isValidUserPrivate(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          (
+            (
+              isOwner(userId) &&
+              isActiveParentUser(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt'])
+            ) ||
+            isAdmin()
+          );
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+
+      // 3b. Saved Game Accounts Subcollection (/users/{userId}/savedAccounts/{accountId})
+      match /savedAccounts/{accountId} {
+        allow get: if isValidId(userId) && isValidId(accountId) && (
+          (isOwner(userId) && isActiveParentUser(userId)) || isAdmin()
+        );
+        allow list: if isValidId(userId) && (
+          (isOwner(userId) && resource.data.uid == request.auth.uid && isActiveParentUser(userId)) || isAdmin()
+        );
+        allow create: if isValidId(userId) && isValidId(accountId) && isValidSavedGameAccount(incoming()) &&
+          incoming().id == accountId &&
+          incoming().uid == userId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/games/$(incoming().gameId)) &&
+          isOwner(userId) &&
+          isActiveParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(accountId) && isValidSavedGameAccount(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().uid == existing().uid &&
+          incoming().gameId == existing().gameId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (
+              isOwner(userId) &&
+              isActiveParentUser(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['label', 'playerId', 'zoneOrTag', 'region'])
+            ) ||
+            isAdmin()
+          );
+        allow delete: if isValidId(userId) && isValidId(accountId) && (
+          (isOwner(userId) && isActiveParentUser(userId)) || isAdmin()
+        );
+      }
+    }
+
+    // 4. Orders Collection (/orders/{orderId})
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        (isVerifiedUser() && existing().userId == request.auth.uid) || isAdmin()
+      );
+      allow list: if (isVerifiedUser() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().orderId == orderId &&
+        incoming().userId == request.auth.uid &&
+        incoming().paymentStatus == 'PENDING' &&
+        incoming().orderStatus == 'PENDING_PAYMENT' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/games/$(incoming().gameId)) &&
+        exists(/databases/$(database)/documents/packages/$(incoming().packageId));
+      allow update: if isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().orderId == existing().orderId &&
+        incoming().userId == existing().userId &&
+        incoming().gameId == existing().gameId &&
+        incoming().packageId == existing().packageId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            // Customer action: Cancel own pending order before payment
+            isVerifiedUser() &&
+            existing().userId == request.auth.uid &&
+            existing().orderStatus == 'PENDING_PAYMENT' &&
+            incoming().orderStatus == 'CANCELLED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'updatedAt'])
+          ) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // 5. Support Tickets Collection (/tickets/{ticketId})
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (
+        (isVerifiedUser() && existing().userId == request.auth.uid) || isAdmin()
+      );
+      allow list: if (isVerifiedUser() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(ticketId) && isValidSupportTicket(incoming()) &&
+        incoming().ticketId == ticketId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'OPEN' &&
+        incoming().adminReply == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(incoming().userId));
+      allow update: if isValidId(ticketId) && isValidSupportTicket(incoming()) &&
+        incoming().ticketId == existing().ticketId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isVerifiedUser() &&
+            existing().userId == request.auth.uid &&
+            existing().status != 'CLOSED' &&
+            incoming().adminReply == existing().adminReply &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['message', 'status', 'updatedAt'])
+          ) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(ticketId) && isAdmin();
+    }
+
+    // 6. Coupons Collection (/coupons/{couponId})
+    match /coupons/{couponId} {
+      allow get: if isValidId(couponId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isValidId(couponId) && isValidCoupon(incoming()) &&
+        incoming().code == couponId &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(couponId) && isValidCoupon(incoming()) &&
+        incoming().code == existing().code &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isValidId(couponId) && isAdmin();
+    }
+
+    // 7. Audit Logs Collection (/auditLogs/{logId})
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin() && resource.data.actorUid is string;
+      allow create: if isValidId(logId) && isValidAuditLog(incoming()) &&
+        incoming().logId == logId &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update, delete: if false;
+    }
+
+    // 8. Admins Registry Collection (/admins/{adminUid})
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isValidId(adminUid) && isValidAdminRecord(incoming()) &&
+        incoming().uid == adminUid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(adminUid) && isValidAdminRecord(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin();
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+  }
+}

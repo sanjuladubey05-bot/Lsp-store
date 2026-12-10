@@ -1,0 +1,6 @@
+{
+  "name": "NexusTopUp — Instant Gaming Top-Up & Digital Currency Store",
+  "description": "Official instant gaming top-up marketplace for Valorant VP, Roblox Robux, Mobile Legends Diamonds, PUBG Mobile UC, Free Fire Diamonds, Honor of Kings Tokens, and Genshin Impact Genesis Crystals in INR.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

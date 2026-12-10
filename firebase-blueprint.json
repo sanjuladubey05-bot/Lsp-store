@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "Game": {
+      "title": "Game",
+      "description": "Supported gaming title in the top-up catalogue",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "publisher": { "type": "string", "maxLength": 100 },
+        "currencyName": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 50 },
+        "moogoldProductId": { "type": "string", "maxLength": 64 },
+        "enabled": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "name", "publisher", "currencyName", "category", "moogoldProductId", "enabled", "featured", "updatedAt"]
+    },
+    "GamePackage": {
+      "title": "GamePackage",
+      "description": "Purchasable in-game currency denomination package mapped to MooGold variation ID",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "bonusText": { "type": "string", "maxLength": 80 },
+        "moogoldVariationId": { "type": "string", "maxLength": 64 },
+        "supplierPriceInr": { "type": "number" },
+        "sellingPriceInr": { "type": "number" },
+        "originalPriceInr": { "type": "number" },
+        "inStock": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "popular": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "gameId", "name", "amount", "bonusText", "moogoldVariationId", "supplierPriceInr", "sellingPriceInr", "originalPriceInr", "inStock", "enabled", "popular", "updatedAt"]
+    },
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Non-PII customer profile record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII record for a customer",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "phone", "updatedAt"]
+    },
+    "SavedGameAccount": {
+      "title": "SavedGameAccount",
+      "description": "Saved player ID and region details for fast top-up checkout",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameName": { "type": "string", "maxLength": 100 },
+        "label": { "type": "string", "maxLength": 80 },
+        "playerId": { "type": "string", "maxLength": 80 },
+        "zoneOrTag": { "type": "string", "maxLength": 64 },
+        "region": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "gameId", "gameName", "label", "playerId", "zoneOrTag", "region", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer top-up order tracking payment verification and MooGold fulfilment",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameName": { "type": "string", "maxLength": 100 },
+        "packageId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageName": { "type": "string", "maxLength": 120 },
+        "playerId": { "type": "string", "maxLength": 80 },
+        "zoneOrTag": { "type": "string", "maxLength": 64 },
+        "region": { "type": "string", "maxLength": 64 },
+        "amountInr": { "type": "number" },
+        "discountInr": { "type": "number" },
+        "finalAmountInr": { "type": "number" },
+        "couponCode": { "type": "string", "maxLength": 32 },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "FAILED", "REFUNDED"] },
+        "orderStatus": {
+          "type": "string",
+          "enum": [
+            "PENDING_PAYMENT",
+            "PAYMENT_VERIFIED",
+            "PROCESSING",
+            "SUPPLIER_SUBMITTED",
+            "COMPLETED",
+            "PAYMENT_FAILED",
+            "SUPPLIER_FAILED",
+            "ON_HOLD",
+            "CANCELLED",
+            "REFUND_PENDING",
+            "REFUNDED",
+            "MANUAL_REVIEW"
+          ]
+        },
+        "razorpayOrderId": { "type": "string", "maxLength": 80 },
+        "razorpayPaymentId": { "type": "string", "maxLength": 80 },
+        "moogoldOrderId": { "type": "string", "maxLength": 80 },
+        "deliveryNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderId",
+        "userId",
+        "gameId",
+        "gameName",
+        "packageId",
+        "packageName",
+        "playerId",
+        "zoneOrTag",
+        "region",
+        "amountInr",
+        "discountInr",
+        "finalAmountInr",
+        "couponCode",
+        "paymentMethod",
+        "paymentStatus",
+        "orderStatus",
+        "razorpayOrderId",
+        "razorpayPaymentId",
+        "moogoldOrderId",
+        "deliveryNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support inquiry regarding orders or account top-ups",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "maxLength": 64 },
+        "subject": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "enum": ["ORDER_DELIVERY", "PAYMENT_ISSUE", "REFUND_REQUEST", "ACCOUNT_ID_HELP", "OTHER"] },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] },
+        "message": { "type": "string", "maxLength": 1000 },
+        "adminReply": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticketId", "userId", "orderId", "subject", "category", "status", "message", "adminReply", "createdAt", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional coupon code configuration",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "description": { "type": "string", "maxLength": 140 },
+        "discountType": { "type": "string", "enum": ["PERCENTAGE", "FIXED_INR"] },
+        "discountValue": { "type": "number" },
+        "minOrderInr": { "type": "number" },
+        "maxDiscountInr": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "description", "discountType", "discountValue", "minOrderInr", "maxDiscountInr", "active", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and fulfilment audit trail entry",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetId": { "type": "string", "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorUid", "action", "targetId", "details", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator membership document",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["super_admin", "support_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Public catalogue of supported top-up games"
+    },
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/GamePackage" },
+      "description": "Public catalogue of currency packages and INR pricing"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Non-PII customer profile document"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Strict owner/admin-only PII subcollection"
+    },
+    "/users/{userId}/savedAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/SavedGameAccount" },
+      "description": "Customer saved player IDs subcollection"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Top-up orders scoped to owner or administrator"
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets scoped to owner or administrator"
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Publicly verifiable discount coupons managed by admins"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Admin-only audit logs"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator lookup collection"
+    }
+  }
+}
